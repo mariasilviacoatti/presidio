@@ -73,6 +73,7 @@ For more information, refer to the [adding new recognizers documentation](analyz
 |IT_VAT_CODE| An Italian VAT code number |Pattern match, context and checksum|
 |IT_PASSPORT|An Italian passport number.|Pattern match and context|
 |IT_IDENTITY_CARD|An Italian identity card number. <https://en.wikipedia.org/wiki/Italian_electronic_identity_card>|Pattern match and context|
+|IT_HEALTH_CARD|The 20-digit identification number of the Italian health card (Tessera Sanitaria, TS-CNS).|Pattern match and context|
 
 ### Poland
 
