@@ -53,6 +53,7 @@ class ItIdentityCardRecognizer(PatternRecognizer):
         "documento",
         "riconoscimento",
         "espatrio",
+        "c.i.",
     ]
 
     def __init__(

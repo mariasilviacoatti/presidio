@@ -7,6 +7,11 @@ class ItDriverLicenseRecognizer(PatternRecognizer):
     """
     Recognizes IT Driver License using regex.
 
+    Duplicates issued by the Ufficio Centrale Operativo start with "U1",
+    followed by 7 alphanumeric characters and an alphabetic check character
+    (Ministero delle Infrastrutture e dei Trasporti, circolare prot. 30039
+    del 24/10/2011: https://mit.gov.it/node/1259).
+
     :param patterns: List of patterns to be used by this recognizer
     :param context: List of context words to increase confidence in detection
     :param supported_language: Language this recognizer supports
