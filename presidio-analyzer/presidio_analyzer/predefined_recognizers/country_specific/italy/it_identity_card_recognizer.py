@@ -53,6 +53,9 @@ class ItIdentityCardRecognizer(PatternRecognizer):
         "documento",
         "riconoscimento",
         "espatrio",
+        # No final dot: the Italian tokenizer splits the lowercase "c.i." into
+        # "c.i" and ".", while it keeps "C.I." whole.
+        "c.i",
     ]
 
     def __init__(
