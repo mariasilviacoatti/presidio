@@ -74,6 +74,8 @@ For more information, refer to the [adding new recognizers documentation](analyz
 |IT_PASSPORT|An Italian passport number.|Pattern match and context|
 |IT_IDENTITY_CARD|An Italian identity card number. <https://en.wikipedia.org/wiki/Italian_electronic_identity_card>|Pattern match and context|
 |IT_HEALTH_CARD|The 20-digit identification number of the Italian health card (Tessera Sanitaria, TS-CNS).|Pattern match and context|
+|IT_INPS_NUMBER|The INPS company registration number (matricola INPS): 10 digits, or 8 digits and 2 letters.|Pattern match and context|
+|IT_INAIL_PAT|The 8-digit INAIL territorial insurance position (PAT), optionally followed by its 2-digit check code.|Pattern match and context|
 
 ### Poland
 
