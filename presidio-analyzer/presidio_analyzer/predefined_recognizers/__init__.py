@@ -58,6 +58,7 @@ from .country_specific.italy.it_driver_license_recognizer import (
 )
 from .country_specific.italy.it_fiscal_code_recognizer import ItFiscalCodeRecognizer
 from .country_specific.italy.it_identity_card_recognizer import ItIdentityCardRecognizer
+from .country_specific.italy.it_inail_pat_recognizer import ItInailPatRecognizer
 from .country_specific.italy.it_passport_recognizer import ItPassportRecognizer
 from .country_specific.italy.it_vat_code import ItVatCodeRecognizer
 
@@ -264,6 +265,7 @@ __all__ = [
     "ItFiscalCodeRecognizer",
     "ItVatCodeRecognizer",
     "ItIdentityCardRecognizer",
+    "ItInailPatRecognizer",
     "ItPassportRecognizer",
     "InPanRecognizer",
     "GLiNERRecognizer",
