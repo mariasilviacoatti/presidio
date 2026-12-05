@@ -301,6 +301,13 @@ recognizers:
     type: predefined
     country_code: it
 
+  - name: ItInpsCompanyNumberRecognizer
+    supported_languages:
+    - it
+    type: predefined
+    enabled: false
+    country_code: it
+
   - name: ItPassportRecognizer
     supported_languages: 
     - it
