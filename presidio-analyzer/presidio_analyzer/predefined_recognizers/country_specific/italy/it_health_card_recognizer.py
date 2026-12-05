@@ -13,10 +13,16 @@ class ItHealthCardRecognizer(PatternRecognizer):
     code, a 9-digit regional serial number and a check digit. The check
     digit algorithm is not published, so it is not validated.
 
-    Source: "Caratteristiche fisiche e modalità di gestione delle Tessere
-    Sanitarie Carta nazionale dei servizi (TS-CNS)", section 4.2, technical
-    specification agreed with the Italian Ministry of Economy and Finance:
-    https://servizi.regione.piemonte.it/media/1923/download
+    Sources:
+    - Ministry of Economy and Finance, decree of 11 March 2004 on the
+      health card, annex A, section 6 "Codici delle regioni" (region codes;
+      Gazzetta Ufficiale n. 251 of 25/10/2004):
+      https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.versione=1&art.idGruppo=0&art.flagTipoArticolo=1&art.codiceRedazionale=04A10371&art.idArticolo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.dataPubblicazioneGazzetta=2004-10-25&art.progressivo=0
+    - "Caratteristiche fisiche e modalità di gestione delle Tessere Sanitarie
+      Carta nazionale dei servizi (TS-CNS)", section 4.2 (full 20-digit
+      structure), technical specification agreed with the Ministry of
+      Economy and Finance, published by Regione Piemonte:
+      https://servizi.regione.piemonte.it/media/1923/download
 
     :param patterns: List of patterns to be used by this recognizer
     :param context: List of context words to increase confidence in detection
@@ -41,7 +47,6 @@ class ItHealthCardRecognizer(PatternRecognizer):
     CONTEXT = [
         "tessera",
         "sanitaria",
-        "team",
         "ts-cns",
     ]
 

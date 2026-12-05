@@ -2,6 +2,7 @@ from pathlib import Path
 
 import presidio_analyzer
 import pytest
+import spacy
 import yaml
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpArtifacts
@@ -21,8 +22,6 @@ def recognizer():
     [
         # 8-digit PAT
         ("12345678", [(0, 8)]),
-        # PAT followed by its 2-digit check code
-        ("1234567890", [(0, 10)]),
         # Embedded in a sentence; a check code written apart is not included
         ("PAT INAIL 12345678 C.C. 90", [(10, 18)]),
     ],
@@ -38,10 +37,15 @@ def test_when_pat_in_text_then_it_is_found(text, expected_positions, recognizer)
 @pytest.mark.parametrize(
     "text",
     [
-        # 7, 9 and 11 digits
+        # 7, 9, 10 and 11 digits
         "1234567",
         "123456789",
+        "1234567890",
         "12345678901",
+        # A 10-digit INPS company number is not a PAT
+        "Matricola INPS 1234567890",
+        # The check code is a separate field: written attached, no match
+        "PAT INAIL 1234567890",
         # Letters inside
         "1234A678",
     ],
@@ -50,31 +54,71 @@ def test_when_lookalike_number_in_text_then_it_is_not_found(text, recognizer):
     assert recognizer.analyze(text, [ENTITY]) == []
 
 
+class _BlankItalianNlpEngine:
+    """Stop words and punctuation of the blank Italian pipeline.
+
+    CI ships only English spaCy models, so these tests tokenize with
+    spacy.blank("it") and use the lowercase token texts as lemmas.
+    """
+
+    def __init__(self):
+        self.nlp = spacy.blank("it")
+
+    def is_stopword(self, word, language):
+        return self.nlp.vocab[word].is_stop
+
+    def is_punct(self, word, language):
+        return self.nlp.vocab[word].is_punct
+
+
+def _analyze_with_context(recognizer, text):
+    """Analyze the text and apply the context words found in it."""
+    engine = _BlankItalianNlpEngine()
+    doc = engine.nlp(text)
+    nlp_artifacts = NlpArtifacts(
+        entities=[],
+        tokens=doc,
+        tokens_indices=[token.idx for token in doc],
+        lemmas=[token.text.lower() for token in doc],
+        nlp_engine=engine,
+        language="it",
+    )
+    results = recognizer.analyze(text, [ENTITY], nlp_artifacts)
+    return LemmaContextAwareEnhancer().enhance_using_context(
+        text, results, nlp_artifacts, [recognizer]
+    )
+
+
 @pytest.mark.parametrize(
-    "context, expected_score, expected_word",
+    "text, expected_position, expected_score, expected_word",
     [
-        (["pat inail"], 0.4, "inail"),
-        (["p.a.t."], 0.4, "p.a.t."),
-        (["posizione assicurativa"], 0.4, "assicurativa"),
-        # "pat" alone is left out, so "patente" does not enhance the score.
-        (["patente"], 0.05, None),
+        # fmt: off
+        # Context word before the number
+        ("PAT INAIL 12345678 della sede", (10, 18), 0.4, "inail"),
+        ("La P.A.T. 12345678 è attiva", (10, 18), 0.4, "p.a.t"),
+        # Lowercase "p.a.t." is split into "p.a.t" and "."
+        ("la p.a.t. 12345678 è attiva", (10, 18), 0.4, "p.a.t"),
+        ("Posizione assicurativa territoriale 12345678", (36, 44), 0.4, "territoriale"),
+        # The same word after the number does not count
+        ("12345678 è la PAT INAIL", (0, 8), 0.05, ""),
+        # "pat" alone is left out, so "patente" does not count
+        ("Patente 12345678", (8, 16), 0.05, ""),
+        # "assicurativa" is left out: an INPS position is not a PAT
+        ("Posizione assicurativa INPS n. 12345678", (31, 39), 0.05, ""),
+        # A compact date has the same shape
+        ("Rif. ordine 20261204", (12, 20), 0.05, ""),
+        # fmt: on
     ],
 )
-def test_context_word_enhances_score(
-    recognizer, context, expected_score, expected_word
+def test_context_word_in_text_enhances_score_only_before_the_number(
+    recognizer, text, expected_position, expected_score, expected_word
 ):
-    text = "n. 12345678"
-    nlp_artifacts = NlpArtifacts([], [], [], [], None, "it")
-    results = recognizer.analyze(text, [ENTITY], nlp_artifacts)
+    results = _analyze_with_context(recognizer, text)
 
-    enhanced = LemmaContextAwareEnhancer().enhance_using_context(
-        text, results, nlp_artifacts, [recognizer], context
-    )
-
-    assert enhanced[0].score == pytest.approx(expected_score)
-    assert enhanced[0].analysis_explanation.supportive_context_word == (
-        expected_word or ""
-    )
+    assert [(r.start, r.end) for r in results] == [expected_position]
+    assert results[0].score == pytest.approx(expected_score)
+    explanation = results[0].analysis_explanation
+    assert explanation.supportive_context_word == expected_word
 
 
 def test_loads_from_default_recognizers_yaml_and_detects():

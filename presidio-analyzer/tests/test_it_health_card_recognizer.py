@@ -2,6 +2,7 @@ from pathlib import Path
 
 import presidio_analyzer
 import pytest
+import spacy
 import yaml
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpArtifacts
@@ -67,22 +68,64 @@ def test_when_lookalike_number_in_text_then_it_is_not_found(text, recognizer):
     assert recognizer.analyze(text, [ENTITY]) == []
 
 
-def test_when_context_word_given_then_score_is_enhanced(recognizer):
-    text = "n. 80380000100123456789"
-    nlp_artifacts = NlpArtifacts([], [], [], [], None, "it")
-    results = recognizer.analyze(text, [ENTITY], nlp_artifacts)
-    enhancer = LemmaContextAwareEnhancer()
+class _BlankItalianNlpEngine:
+    """Stop words and punctuation of the blank Italian pipeline.
 
-    without_context = enhancer.enhance_using_context(
+    CI ships only English spaCy models, so these tests tokenize with
+    spacy.blank("it") and use the lowercase token texts as lemmas.
+    """
+
+    def __init__(self):
+        self.nlp = spacy.blank("it")
+
+    def is_stopword(self, word, language):
+        return self.nlp.vocab[word].is_stop
+
+    def is_punct(self, word, language):
+        return self.nlp.vocab[word].is_punct
+
+
+def _analyze_with_context(recognizer, text):
+    """Analyze the text and apply the context words found in it."""
+    engine = _BlankItalianNlpEngine()
+    doc = engine.nlp(text)
+    nlp_artifacts = NlpArtifacts(
+        entities=[],
+        tokens=doc,
+        tokens_indices=[token.idx for token in doc],
+        lemmas=[token.text.lower() for token in doc],
+        nlp_engine=engine,
+        language="it",
+    )
+    results = recognizer.analyze(text, [ENTITY], nlp_artifacts)
+    return LemmaContextAwareEnhancer().enhance_using_context(
         text, results, nlp_artifacts, [recognizer]
     )
-    with_context = enhancer.enhance_using_context(
-        text, results, nlp_artifacts, [recognizer], ["tessera sanitaria"]
-    )
 
-    assert without_context[0].score == pytest.approx(0.4)
-    assert with_context[0].score == pytest.approx(0.75)
-    assert with_context[0].analysis_explanation.supportive_context_word == "tessera"
+
+@pytest.mark.parametrize(
+    "text, expected_position, expected_score, expected_word",
+    [
+        # fmt: off
+        # Context word before the number
+        ("Tessera sanitaria 80380000100123456789", (18, 38), 0.75, "tessera"),
+        ("TS-CNS n. 80380000100123456789", (10, 30), 0.75, "ts-cns"),
+        # The same word after the number does not count
+        ("80380000100123456789 è la tessera", (0, 20), 0.4, ""),
+        # "team" is left out: it fires on English text
+        ("Team 80380000100123456789", (5, 25), 0.4, ""),
+        # fmt: on
+    ],
+)
+def test_context_word_in_text_enhances_score_only_before_the_number(
+    recognizer, text, expected_position, expected_score, expected_word
+):
+    results = _analyze_with_context(recognizer, text)
+
+    assert [(r.start, r.end) for r in results] == [expected_position]
+    assert results[0].score == pytest.approx(expected_score)
+    explanation = results[0].analysis_explanation
+    assert explanation.supportive_context_word == expected_word
 
 
 def test_loads_from_default_recognizers_yaml_and_detects():

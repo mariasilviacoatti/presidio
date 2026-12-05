@@ -2,13 +2,14 @@ from pathlib import Path
 
 import presidio_analyzer
 import pytest
+import spacy
 import yaml
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpArtifacts
 from presidio_analyzer.predefined_recognizers import ItInpsCompanyNumberRecognizer
 from presidio_analyzer.recognizer_registry import RecognizerRegistryProvider
 
-ENTITY = "IT_INPS_NUMBER"
+ENTITY = "IT_INPS_COMPANY_NUMBER"
 
 
 @pytest.fixture(scope="module")
@@ -56,29 +57,67 @@ def test_when_lookalike_number_in_text_then_it_is_not_found(text, recognizer):
     assert recognizer.analyze(text, [ENTITY]) == []
 
 
+class _BlankItalianNlpEngine:
+    """Stop words and punctuation of the blank Italian pipeline.
+
+    CI ships only English spaCy models, so these tests tokenize with
+    spacy.blank("it") and use the lowercase token texts as lemmas.
+    """
+
+    def __init__(self):
+        self.nlp = spacy.blank("it")
+
+    def is_stopword(self, word, language):
+        return self.nlp.vocab[word].is_stop
+
+    def is_punct(self, word, language):
+        return self.nlp.vocab[word].is_punct
+
+
+def _analyze_with_context(recognizer, text):
+    """Analyze the text and apply the context words found in it."""
+    engine = _BlankItalianNlpEngine()
+    doc = engine.nlp(text)
+    nlp_artifacts = NlpArtifacts(
+        entities=[],
+        tokens=doc,
+        tokens_indices=[token.idx for token in doc],
+        lemmas=[token.text.lower() for token in doc],
+        nlp_engine=engine,
+        language="it",
+    )
+    results = recognizer.analyze(text, [ENTITY], nlp_artifacts)
+    return LemmaContextAwareEnhancer().enhance_using_context(
+        text, results, nlp_artifacts, [recognizer]
+    )
+
+
 @pytest.mark.parametrize(
-    "context, expected_score, expected_word",
+    "text, expected_position, expected_score, expected_word",
     [
-        (["matricola inps"], 0.4, "inps"),
-        # "matricola" alone is also the employee number: no enhancement.
-        (["matricola dipendente"], 0.05, None),
+        # fmt: off
+        # Context word before the number
+        ("Matricola INPS 1234567890 della ditta", (15, 25), 0.4, "inps"),
+        ("matricola inps: 12345678AB", (16, 26), 0.4, "inps"),
+        # The same word after the number does not count
+        ("1234567890 è la matricola INPS", (0, 10), 0.05, ""),
+        # "matricola" alone is also the employee number
+        ("Matricola dipendente 1234567890", (21, 31), 0.05, ""),
+        # A mobile phone number and an order number have the same shape
+        ("Cell. 3331234567", (6, 16), 0.05, ""),
+        ("Ordine n. 1234567890", (10, 20), 0.05, ""),
+        # fmt: on
     ],
 )
-def test_context_word_enhances_score(
-    recognizer, context, expected_score, expected_word
+def test_context_word_in_text_enhances_score_only_before_the_number(
+    recognizer, text, expected_position, expected_score, expected_word
 ):
-    text = "n. 1234567890"
-    nlp_artifacts = NlpArtifacts([], [], [], [], None, "it")
-    results = recognizer.analyze(text, [ENTITY], nlp_artifacts)
+    results = _analyze_with_context(recognizer, text)
 
-    enhanced = LemmaContextAwareEnhancer().enhance_using_context(
-        text, results, nlp_artifacts, [recognizer], context
-    )
-
-    assert enhanced[0].score == pytest.approx(expected_score)
-    assert enhanced[0].analysis_explanation.supportive_context_word == (
-        expected_word or ""
-    )
+    assert [(r.start, r.end) for r in results] == [expected_position]
+    assert results[0].score == pytest.approx(expected_score)
+    explanation = results[0].analysis_explanation
+    assert explanation.supportive_context_word == expected_word
 
 
 def test_loads_from_default_recognizers_yaml_and_detects():

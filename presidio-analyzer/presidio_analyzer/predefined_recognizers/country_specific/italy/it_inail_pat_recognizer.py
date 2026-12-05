@@ -9,11 +9,10 @@ class ItInailPatRecognizer(PatternRecognizer):
 
     INAIL, the Italian workplace insurance institute, assigns a PAT
     (Posizione Assicurativa Territoriale) to each employer site. The number
-    has 8 digits. INAIL forms pair it with a separate check code ("C.C.");
-    when the check code is written right after the number, as 2 digits,
-    the whole 10-digit run is matched. The check code algorithm is not
-    published, so it is not validated. A bare match is very weak: the
-    context words are what raise its score.
+    has 8 digits. INAIL forms keep its 2-character check code ("C.C.") in a
+    separate field, so a 10-digit run is not matched. The check code
+    algorithm is not published, so it is not validated. A bare match is
+    very weak: the context words are what raise its score.
 
     Sources:
     - Ministero del Lavoro, "Comunicazioni obbligatorie - modelli e regole"
@@ -22,6 +21,9 @@ class ItInailPatRecognizer(PatternRecognizer):
       https://www.lavoro.gov.it/sites/default/files/archivio-doc-pregressi/Notizie/Notizie/CO_ModellieRegole15novembre2007.pdf
     - INAIL, instructions for form 1131, fields 7 and 8 (PAT and its "C.C."):
       https://www.inail.it/content/dam/inail-hub-site/documenti/modulistica-assicurazione/12/Istruzioni%20per%20la%20compilazione%20del%20modello%201131.pdf
+    - INAIL, "Autoliquidazione 2022/2023", record layout: "CodicePat"
+      (integer, 8) and "ControcodicePat" (string, 2) are separate fields:
+      https://www.inail.it/content/dam/assicurazione/documenti/2023/03/guida%20autoliquidazione%202022-2023.pdf
 
     :param patterns: List of patterns to be used by this recognizer
     :param context: List of context words to increase confidence in detection
@@ -34,18 +36,20 @@ class ItInailPatRecognizer(PatternRecognizer):
 
     PATTERNS = [
         Pattern(
-            "INAIL PAT, optional check code (very weak)",
-            r"\b\d{8}(?:\d{2})?\b",
+            "INAIL PAT (very weak)",
+            r"\b\d{8}\b",
             0.05,
         ),
     ]
 
     # "pat" alone is left out on purpose: context words match as substrings,
     # so it would also fire on "patente", "patto" and "patrimonio".
+    # "assicurativa" is left out too: it also fires on "posizione assicurativa
+    # INPS". "p.a.t" has no final dot because the Italian tokenizer splits
+    # the lowercase "p.a.t." into "p.a.t" and ".".
     CONTEXT = [
         "inail",
-        "p.a.t.",
-        "assicurativa",
+        "p.a.t",
         "territoriale",
     ]
 

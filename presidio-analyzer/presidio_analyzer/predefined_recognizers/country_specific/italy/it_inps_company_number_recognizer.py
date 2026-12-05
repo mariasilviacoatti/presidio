@@ -51,7 +51,7 @@ class ItInpsCompanyNumberRecognizer(PatternRecognizer):
         patterns: Optional[List[Pattern]] = None,
         context: Optional[List[str]] = None,
         supported_language: str = "it",
-        supported_entity: str = "IT_INPS_NUMBER",
+        supported_entity: str = "IT_INPS_COMPANY_NUMBER",
         name: Optional[str] = None,
     ):
         patterns = patterns if patterns else self.PATTERNS
