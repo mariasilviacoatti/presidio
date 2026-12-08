@@ -73,7 +73,7 @@ For more information, refer to the [adding new recognizers documentation](analyz
 |IT_VAT_CODE| An Italian VAT code number |Pattern match, context and checksum|
 |IT_PASSPORT|An Italian passport number.|Pattern match and context|
 |IT_IDENTITY_CARD|An Italian identity card number. <https://en.wikipedia.org/wiki/Italian_electronic_identity_card>|Pattern match and context|
-|IT_HEALTH_CARD|The 20-digit identification number of the Italian health card (Tessera Sanitaria, TS-CNS).|Pattern match and context|
+|IT_HEALTH_CARD|The 20-digit identification number of the Italian health card (Tessera Sanitaria, TS-CNS). <https://sistemats1.sanita.finanze.it/portale/documents/20182/34254/Documento%20caratteristiche%20tecniche%20e%20regole%20di%20gestione%20TS%20%E2%80%93%20CNS.pdf/ee7ef126-1e58-eded-b287-d75cc2a41a5a>|Pattern match and context|
 |IT_INPS_COMPANY_NUMBER|The INPS company registration number (matricola INPS): 10 digits, or 8 digits and 2 letters.|Pattern match and context|
 |IT_INAIL_PAT|The 8-digit INAIL territorial insurance position (PAT). Its check code, written in a separate field, is not part of the match.|Pattern match and context|
 
